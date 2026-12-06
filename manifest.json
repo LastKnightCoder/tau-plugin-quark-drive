@@ -1,0 +1,26 @@
+{
+  "id": "quark-drive",
+  "name": "夸克网盘",
+  "description": "浏览并添加夸克网盘与分享链接中的视频、音频到笔记、白板和 Notebook，支持扫码登录与在线流式播放。",
+  "categories": ["video", "audio"],
+  "keywords": ["夸克网盘", "Quark", "网盘", "视频", "音频"],
+  "locales": ["zh-CN", "zh-TW", "en-US"],
+  "i18n": {
+    "zh-TW": {
+      "name": "夸克網盤",
+      "description": "瀏覽並加入夸克網盤與分享連結中的影片、音訊到記事、白板和 Notebook，支援掃碼登入與線上串流播放。",
+      "keywords": ["夸克網盤", "Quark", "網盤", "影片", "音訊"]
+    },
+    "en-US": {
+      "name": "Quark Drive",
+      "description": "Browse and add videos and audio from Quark Drive or share links to notes, whiteboards, and Notebooks with QR sign-in and streaming playback.",
+      "keywords": ["Quark Drive", "Quark", "cloud drive", "video", "audio"]
+    }
+  },
+  "version": "0.1.0",
+  "targets": {
+    "desktop": {
+      "minAppVersion": "0.74.0"
+    }
+  }
+}
