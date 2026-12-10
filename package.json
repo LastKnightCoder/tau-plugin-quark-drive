@@ -1,6 +1,6 @@
 {
   "name": "tau-plugin-quark-drive",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "build": "pnpm check && node build.mjs"
   },
   "dependencies": {
-    "@tau/plugins": "npm:@xiongtao.xt/tau-plugins@0.75.0",
+    "@tau/plugins": "npm:@xiongtao.xt/tau-plugins@0.77.0",
     "@tau/ui": "npm:@xiongtao.xt/tau-ui@0.9.0",
     "qrcode-generator": "2.0.4",
     "react": "19.2.0",

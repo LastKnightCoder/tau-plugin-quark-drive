@@ -1,5 +1,11 @@
+import { afterEach } from "vitest";
 import type { JsonValue, PluginContext } from "@tau/plugins";
 import type { Fetch } from "../types";
+
+const lifetimes: AbortController[] = [];
+afterEach(() => {
+  for (const lifetime of lifetimes.splice(0)) lifetime.abort();
+});
 
 export function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -24,9 +30,11 @@ export function fakeContext(fetcher: Fetch, initialCookie = "__pus=account-a; __
   if (initialCookie) secrets.set("quark.cookie", initialCookie);
   const storage = new Map<string, JsonValue>();
   const controller = new AbortController();
+  lifetimes.push(controller);
   const context = {
     pluginId: "quark-drive",
     signal: controller.signal,
+    register: <T>(value: T) => value,
     fetch: fetcher,
     secrets: {
       get: async (key: string) => secrets.get(key),

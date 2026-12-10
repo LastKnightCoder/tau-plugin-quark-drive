@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { quarkRequest } from "../api";
 import { parseCookieString } from "../cookie";
 import { createQuarkAudioInstance } from "../provider";
@@ -70,6 +70,10 @@ describe("登录会话与凭据写入边界", () => {
     const writeStarted = deferred<void>();
     const releaseWrite = deferred<void>();
     fake.context.secrets.set = async (key, value) => {
+      if (key !== "quark.cookie") {
+        fake.secrets.set(key, value);
+        return;
+      }
       writeStarted.resolve();
       await releaseWrite.promise;
       fake.secrets.set(key, value);
@@ -106,6 +110,10 @@ describe("登录会话与凭据写入边界", () => {
     const release = deferred<void>();
     let first = true;
     fake.context.secrets.set = async (key, value) => {
+      if (key !== "quark.cookie") {
+        fake.secrets.set(key, value);
+        return;
+      }
       if (first) {
         first = false;
         started.resolve();
@@ -163,4 +171,61 @@ describe("登录会话与凭据写入边界", () => {
     expect(fake.secrets.has("quark.cookie")).toBe(false);
     expect(store.getSnapshot().authStatus).toBe("signed-out");
   });
+});
+
+it("远端偏好刷新保留本机 Cookie 和登录状态，重开不采纳远端过期标记", async () => {
+  vi.useFakeTimers();
+  try {
+    const fake = fakeContext(accountResponse);
+    const store = new QuarkStore(fake.context);
+    await store.ensureHydrated();
+    fake.storage.set("quark.state", { expired: true, prefs: { quality: "480p" } });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(store.getSnapshot()).toMatchObject({
+      cookie: "__pus=account-a; __puus=old",
+      authStatus: "signed-in",
+      prefs: { quality: "480p" },
+    });
+    expect(await new QuarkStore(fake.context).ensureHydrated()).toMatchObject({
+      authStatus: "signed-in",
+    });
+    fake.storage.set("quark.state", { future: { keep: true }, prefs: { future: "retained" } });
+    fake.secrets.set("quark.session", JSON.stringify({ future: { keep: 7 }, expired: false }));
+    await store.updatePrefs({ quality: "720p" });
+    expect(fake.storage.get("quark.state")).toMatchObject({
+      future: { keep: true },
+      prefs: { future: "retained" },
+    });
+    expect(JSON.parse(fake.secrets.get("quark.session")!).future).toEqual({ keep: 7 });
+    const original = fake.secrets.get("quark.cookie");
+    vi.spyOn(fake.context.secrets, "get").mockRejectedValueOnce(new Error("locked"));
+    await expect(new QuarkStore(fake.context).ensureHydrated()).rejects.toThrow("locked");
+    expect(fake.secrets.get("quark.cookie")).toBe(original);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("远端续读在途时，本机偏好仍按队列合并并落盘", async () => {
+  const fake = fakeContext(accountResponse);
+  const started = deferred<void>();
+  const release = deferred<void>();
+  const read = fake.context.storage.get;
+  let reads = 0;
+  fake.context.storage.get = async key => {
+    if (++reads === 3) {
+      started.resolve();
+      await release.promise;
+    }
+    return read(key);
+  };
+  const store = new QuarkStore(fake.context);
+  await store.ensureHydrated();
+  await started.promise;
+  const pending = store.updatePrefs({ quality: "480p" });
+  await Promise.resolve();
+  release.resolve();
+  await pending;
+  expect(store.getSnapshot().prefs.quality).toBe("480p");
+  expect(fake.storage.get("quark.state")).toMatchObject({ prefs: { quality: "480p" } });
 });

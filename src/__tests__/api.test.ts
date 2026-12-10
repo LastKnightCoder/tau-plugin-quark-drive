@@ -30,6 +30,7 @@ function createFakeContext(fetcher: Fetch, initialCookie = ""): PluginContext {
   return {
     pluginId: "quark-drive",
     signal: ac.signal,
+    register: <T>(value: T) => value,
     fetch: fetcher,
     secrets: {
       get: async (key: string) => secrets.get(key),

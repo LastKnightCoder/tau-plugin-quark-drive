@@ -1,3 +1,4 @@
+import { observePluginStorage } from "@tau/plugins/storage-observer";
 import { useEffect, useSyncExternalStore } from "react";
 import type { JsonValue, PluginContext } from "@tau/plugins";
 import { fetchAccountProfile } from "./api";
@@ -13,6 +14,7 @@ import {
 } from "./types";
 
 const SECRET_COOKIE_KEY = "quark.cookie";
+const SECRET_SESSION_KEY = "quark.session";
 const STORAGE_STATE_KEY = "quark.state";
 
 export type QuarkAuthStatus = "signed-out" | "signed-in" | "expired";
@@ -161,12 +163,25 @@ export class QuarkStore {
     if (this.snapshot.hydrated) return this.snapshot;
     if (!this.hydratePromise) {
       this.hydratePromise = (async () => {
-        const [rawCookie, rawState] = await Promise.all([
-          this.context.secrets.get(SECRET_COOKIE_KEY).catch(() => undefined),
-          this.context.storage.get(STORAGE_STATE_KEY).catch(() => undefined),
+        const [rawCookie, rawState, rawSession] = await Promise.all([
+          this.context.secrets.get(SECRET_COOKIE_KEY),
+          this.context.storage.get(STORAGE_STATE_KEY),
+          this.context.secrets.get(SECRET_SESSION_KEY),
         ]);
         const cookie = typeof rawCookie === "string" ? rawCookie.trim() : "";
-        const persisted = parsePersistedState(rawState);
+        const shared = parsePersistedState(rawState);
+        const persisted =
+          rawSession === undefined
+            ? shared
+            : {
+                ...parsePersistedState(JSON.parse(rawSession)),
+                prefs: shared.prefs,
+              };
+        if (cookie && rawSession === undefined)
+          await this.context.secrets.set(
+            SECRET_SESSION_KEY,
+            JSON.stringify({ profile: persisted.profile, expired: persisted.expired })
+          );
         const authStatus: QuarkAuthStatus = !cookie
           ? "signed-out"
           : persisted.expired
@@ -181,6 +196,7 @@ export class QuarkStore {
           prefs: persisted.prefs,
         };
         this.emit(next);
+        this.observePreferences();
         return next;
       })().finally(() => {
         this.hydratePromise = null;
@@ -189,12 +205,43 @@ export class QuarkStore {
     return this.hydratePromise;
   }
 
+  private observePreferences() {
+    this.context.register(
+      observePluginStorage(this.context, [STORAGE_STATE_KEY], () =>
+        this.enqueueWrite(async () => {
+          this.context.signal.throwIfAborted();
+          const shared = parsePersistedState(await this.context.storage.get(STORAGE_STATE_KEY));
+          this.context.signal.throwIfAborted();
+          this.emit({ ...this.snapshot, prefs: shared.prefs });
+        })
+      )
+    );
+  }
+
   private async persistState(
     profile: QuarkAccountProfile | null,
     prefs: QuarkPreferences,
     expired: boolean
   ) {
-    const payload: PersistedState = { profile, prefs, expired };
+    const rawSession = await this.context.secrets.get(SECRET_SESSION_KEY);
+    const retainedSession = rawSession === undefined ? {} : JSON.parse(rawSession);
+    await this.context.secrets.set(
+      SECRET_SESSION_KEY,
+      JSON.stringify({ ...retainedSession, profile, expired })
+    );
+    const raw = await this.context.storage.get(STORAGE_STATE_KEY);
+    const previous = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const { expired: _legacyExpiry, ...retained } = previous;
+    const payload = {
+      ...retained,
+      profile,
+      prefs: {
+        ...(previous.prefs && typeof previous.prefs === "object" && !Array.isArray(previous.prefs)
+          ? previous.prefs
+          : {}),
+        ...prefs,
+      },
+    };
     await this.context.storage.set(STORAGE_STATE_KEY, payload as unknown as JsonValue);
   }
 
@@ -364,15 +411,12 @@ export class QuarkStore {
 
   async updatePrefs(patch: Partial<QuarkPreferences>): Promise<void> {
     await this.ensureHydrated();
-    const prefs: QuarkPreferences = { ...this.snapshot.prefs, ...patch };
-    this.emit({ ...this.snapshot, prefs });
-    await this.enqueueWrite(() =>
-      this.persistState(
-        this.snapshot.profile,
-        this.snapshot.prefs,
-        this.snapshot.authStatus === "expired"
-      )
-    );
+    await this.enqueueWrite(async () => {
+      this.context.signal.throwIfAborted();
+      const next = { ...this.snapshot, prefs: { ...this.snapshot.prefs, ...patch } };
+      await this.persistState(next.profile, next.prefs, next.authStatus === "expired");
+      this.emit(next);
+    });
   }
 
   rememberFolder(path: readonly { fid: string; name: string }[]) {
