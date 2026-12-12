@@ -14,8 +14,8 @@
     "build": "pnpm check && node build.mjs"
   },
   "dependencies": {
-    "@tau/plugins": "npm:@xiongtao.xt/tau-plugins@0.77.0",
-    "@tau/ui": "npm:@xiongtao.xt/tau-ui@0.9.0",
+    "@tau/plugins": "npm:@xiongtao.xt/tau-plugins@0.78.0",
+    "@tau/ui": "npm:@xiongtao.xt/tau-ui@0.10.0",
     "qrcode-generator": "2.0.4",
     "react": "19.2.0",
     "react-dom": "19.2.0"

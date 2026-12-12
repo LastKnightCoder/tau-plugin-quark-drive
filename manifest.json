@@ -20,7 +20,7 @@
   "version": "0.1.2",
   "targets": {
     "desktop": {
-      "minAppVersion": "0.75.0"
+      "minAppVersion": "0.77.0"
     }
   }
 }
