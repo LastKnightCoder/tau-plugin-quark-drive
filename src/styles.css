@@ -390,3 +390,26 @@
 .qk-summary { font-size: 12px; color: var(--tau-ink-2); }
 .qk-summary strong { color: var(--tau-ink-1); font-weight: 600; }
 .qk-banner-wrap { padding-top: 10px; }
+
+/* 移动端窄屏自适应：避免宽弹窗横向溢出并按视口缩放文件列表高度 */
+@media (max-width: 520px) {
+  .qk-picker { margin: 0; }
+  .qk-picker-top { flex-wrap: wrap; gap: 8px; }
+  .qk-account-pop { width: min(230px, calc(100vw - 32px)); }
+  .qk-tools { flex-wrap: wrap; }
+  .qk-tools-search { flex: 1 1 180px; }
+  .qk-list { height: clamp(220px, 44dvh, 344px); }
+  .qk-locked-bar { flex-wrap: wrap; gap: 6px; }
+  .qk-footer { flex-direction: column; align-items: stretch; gap: 8px; }
+  .qk-footer > .qk-row { flex-wrap: wrap; justify-content: flex-end; }
+  .qk-footer > .qk-row:first-child { justify-content: space-between; }
+  .qk-select-md,
+  .qk-select-dest,
+  .qk-select-sm,
+  .qk-select-quality {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 120px;
+  }
+}
