@@ -17,7 +17,7 @@
       "keywords": ["Quark Drive", "Quark", "cloud drive", "video", "audio"]
     }
   },
-  "version": "0.1.3",
+  "version": "0.1.4",
   "targets": {
     "desktop": {
       "minAppVersion": "0.77.0"

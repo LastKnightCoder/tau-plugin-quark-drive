@@ -495,22 +495,12 @@ interface PlayStreamCandidate {
   };
 }
 
-function isHlsCandidate(item: PlayStreamCandidate): boolean {
-  const url = item.video_info?.url ?? "";
-  return /\.m3u8(\?|$)/i.test(url) || (item.video_info?.format ?? "").toLowerCase() === "hls";
-}
-
 export function pickTranscodeCandidate(
   list: readonly PlayStreamCandidate[],
-  preferred: QuarkQuality,
-  options?: { allowHls?: boolean }
+  preferred: QuarkQuality
 ): PlayStreamCandidate | null {
-  const allowHls = options?.allowHls ?? true;
   const playable = list.filter(
-    item =>
-      typeof item.video_info?.url === "string" &&
-      item.video_info.url.length > 0 &&
-      (allowHls || !isHlsCandidate(item))
+    item => typeof item.video_info?.url === "string" && item.video_info.url.length > 0
   );
   if (!playable.length) return null;
   const order = QUALITY_PRIORITY[preferred] ?? QUALITY_PRIORITY["1080p"];
@@ -527,8 +517,7 @@ export async function getVideoTranscodePlayback(
   fid: string,
   quality: QuarkQuality,
   signal?: AbortSignal,
-  onCookieUpdate?: CookieUpdateHandler,
-  options?: { allowHls?: boolean }
+  onCookieUpdate?: CookieUpdateHandler
 ): Promise<{
   kind: "hls" | "stream";
   url: string;
@@ -536,7 +525,6 @@ export async function getVideoTranscodePlayback(
   mimeType?: string;
   expiresAt: number;
 } | null> {
-  const allowHls = options?.allowHls ?? true;
   const res = await quarkRequest<{ video_list?: PlayStreamCandidate[] }>(
     fetcher,
     `${DRIVE_API}/file/v2/play?pr=ucpro&fr=pc&uc_param_str=`,
@@ -545,17 +533,18 @@ export async function getVideoTranscodePlayback(
       body: {
         fid,
         resolutions: "normal,low,high,super,2k,4k",
-        supports: allowHls ? "fmp4,m3u8" : "fmp4",
+        supports: "fmp4,m3u8",
       },
       cookie,
       signal,
       onCookieUpdate,
     }
   );
-  const chosen = pickTranscodeCandidate(res.data?.video_list ?? [], quality, { allowHls });
+  const chosen = pickTranscodeCandidate(res.data?.video_list ?? [], quality);
   const url = chosen?.video_info?.url;
   if (!url) return null;
-  const isHls = isHlsCandidate(chosen);
+  const isHls =
+    /\.m3u8(\?|$)/i.test(url) || (chosen?.video_info?.format ?? "").toLowerCase() === "hls";
   return {
     kind: isHls ? "hls" : "stream",
     url,

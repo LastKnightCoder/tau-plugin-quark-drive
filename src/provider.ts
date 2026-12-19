@@ -40,12 +40,7 @@ function readAudioRef(ref: AudioRef) {
   return { fid, name };
 }
 
-export function createQuarkVideoInstance(
-  store: QuarkStore,
-  fetcher: Fetch,
-  options?: { allowHls?: boolean }
-): VideoInstance {
-  const allowHls = options?.allowHls ?? true;
+export function createQuarkVideoInstance(store: QuarkStore, fetcher: Fetch): VideoInstance {
   return {
     cacheKey(ref) {
       const { fid, playMode, quality } = readVideoRef(ref);
@@ -72,12 +67,10 @@ export function createQuarkVideoInstance(
             session.cookie,
             fid,
             targetQuality,
-            session.signal,
-            undefined,
-            { allowHls }
+            session.signal
           );
           session.assertActive();
-          if (transcoded && (allowHls || transcoded.kind !== "hls")) {
+          if (transcoded) {
             if (transcoded.kind === "hls") {
               return {
                 kind: "hls",

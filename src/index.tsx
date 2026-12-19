@@ -35,9 +35,6 @@ export default definePlugin({
         })
       );
 
-      const isMobile =
-        context.environment.platform === "ios" || context.environment.platform === "android";
-
       if (context.video) {
         context.register(
           context.video.register({
@@ -46,7 +43,7 @@ export default definePlugin({
             icon: QuarkPluginIcon,
             picker: VideoPicker,
             pickerSize: "lg",
-            create: () => createQuarkVideoInstance(store, context.fetch, { allowHls: !isMobile }),
+            create: () => createQuarkVideoInstance(store, context.fetch),
           })
         );
       }
