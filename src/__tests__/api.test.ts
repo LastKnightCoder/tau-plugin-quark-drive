@@ -227,6 +227,38 @@ describe("转存任务轮询与视频/音频播放实例契约", () => {
     }
   });
 
+  it("画质菜单过滤无地址的转码，指定档位失效时不改播其他画质", async () => {
+    let available = true;
+    const fetcher: Fetch = async input =>
+      String(input).includes("/file/v2/play")
+        ? jsonResponse({
+            code: 0,
+            status: 200,
+            data: {
+              video_list: [
+                { resolution: "super", video_info: { url: "https://cdn.test/super.mp4" } },
+                {
+                  resolution: "low",
+                  video_info: { url: available ? "https://cdn.test/low.mp4" : "" },
+                },
+                { resolution: "high", video_info: {} },
+              ],
+            },
+          })
+        : jsonResponse({ code: 0, status: 200, data: [] });
+    const ctx = createFakeContext(fetcher, "__puus=synthetic");
+    const video = createQuarkVideoInstance(new QuarkStore(ctx), fetcher);
+    const items = await video.getQualities({ fid: "file", quality: "auto" }, ctx.signal);
+    expect(items.map(item => item.ref.resolution)).toEqual(["super", "low"]);
+    expect(items[0].current).toBe(true);
+    const lower = items[1].ref;
+    expect(await video.getPlayback(lower, ctx.signal)).toMatchObject({
+      stream: { url: "https://cdn.test/low.mp4" },
+    });
+    available = false;
+    await expect(video.getPlayback(lower, ctx.signal)).rejects.toThrow();
+  });
+
   it("视频转码为空时回退原画直链，音频返回带鉴权头的流播放源，401 自动标记登录失效", async () => {
     const fetcher: Fetch = async input => {
       const url = String(input);

@@ -15,9 +15,9 @@ export default definePlugin({
   version: __PLUGIN_META__.version,
   i18n: messages,
   create: () => ({
-    activate(context) {
+    async activate(context) {
       const store = new QuarkStore(context);
-      void store.ensureHydrated();
+      await store.ensureHydrated();
 
       const providerName = context.i18n.t("provider.name");
       const VideoPicker = createQuarkVideoPicker(store);

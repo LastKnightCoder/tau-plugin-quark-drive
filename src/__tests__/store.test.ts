@@ -1,11 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
 import { quarkRequest } from "../api";
 import { parseCookieString } from "../cookie";
-import { createQuarkAudioInstance } from "../provider";
+import { createQuarkAudioInstance, createQuarkVideoInstance } from "../provider";
 import { QuarkStore } from "../store";
 import { accountResponse, deferred, fakeContext, jsonResponse } from "./helpers";
 
 describe("登录会话与凭据写入边界", () => {
+  it("同一会话重启和复核账号后复用视频缓存，重新登录不复用上个账号的文件", async () => {
+    const fake = fakeContext(accountResponse);
+    const cacheKey = (store: QuarkStore) =>
+      createQuarkVideoInstance(store, fake.context.fetch).cacheKey({
+        fid: "same-id",
+        playMode: "original",
+      });
+    const first = new QuarkStore(fake.context);
+    await first.ensureHydrated();
+    const key = cacheKey(first);
+    const restarted = new QuarkStore(fake.context);
+    await restarted.ensureHydrated();
+    await restarted.verifyCurrentAccount();
+    expect(cacheKey(restarted)).toBe(key);
+    await restarted.loginWithCookie("__pus=account-b; __puus=new-account");
+    expect(cacheKey(restarted)).not.toBe(key);
+  });
+
   it.each(["logout", "login", "deactivate"] as const)(
     "%s 后的迟到响应不能恢复或覆盖凭据",
     async action => {

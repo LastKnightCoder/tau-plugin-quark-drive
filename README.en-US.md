@@ -1,8 +1,10 @@
 # Quark Drive
 
-Requires Tau desktop 0.77.0 or mobile 0.12.18 or later.
+Requires Tau desktop 0.78.0 or mobile 0.13.0 or later.
 
 Browse and add videos and audio directly from Quark Drive and Quark share links into Tau notes, projects, Media Library, whiteboards, and Notebooks without downloading files manually.
+
+When multiple qualities are available, select the quality next to playback speed. Your position and speed stay the same. Reopening the video restores the original quality.
 
 ## Highlights
 

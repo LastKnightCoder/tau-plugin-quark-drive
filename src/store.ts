@@ -22,6 +22,7 @@ export type QuarkAuthStatus = "signed-out" | "signed-in" | "expired";
 export interface QuarkStoreSnapshot {
   hydrated: boolean;
   sessionVersion: number;
+  cacheScope?: string;
   authStatus: QuarkAuthStatus;
   cookie: string;
   profile: QuarkAccountProfile | null;
@@ -170,17 +171,24 @@ export class QuarkStore {
         ]);
         const cookie = typeof rawCookie === "string" ? rawCookie.trim() : "";
         const shared = parsePersistedState(rawState);
+        const session = rawSession === undefined ? {} : JSON.parse(rawSession);
         const persisted =
           rawSession === undefined
             ? shared
             : {
-                ...parsePersistedState(JSON.parse(rawSession)),
+                ...parsePersistedState(session),
                 prefs: shared.prefs,
               };
-        if (cookie && rawSession === undefined)
+        const cacheScope = cookie ? session.cacheScope || crypto.randomUUID() : undefined;
+        if (cookie && !session.cacheScope)
           await this.context.secrets.set(
             SECRET_SESSION_KEY,
-            JSON.stringify({ profile: persisted.profile, expired: persisted.expired })
+            JSON.stringify({
+              ...session,
+              cacheScope,
+              profile: persisted.profile,
+              expired: persisted.expired,
+            })
           );
         const authStatus: QuarkAuthStatus = !cookie
           ? "signed-out"
@@ -189,6 +197,7 @@ export class QuarkStore {
             : "signed-in";
         const next: QuarkStoreSnapshot = {
           hydrated: true,
+          cacheScope,
           sessionVersion: this.snapshot.sessionVersion,
           authStatus,
           cookie,
@@ -221,13 +230,14 @@ export class QuarkStore {
   private async persistState(
     profile: QuarkAccountProfile | null,
     prefs: QuarkPreferences,
-    expired: boolean
+    expired: boolean,
+    cacheScope = this.snapshot.cacheScope
   ) {
     const rawSession = await this.context.secrets.get(SECRET_SESSION_KEY);
     const retainedSession = rawSession === undefined ? {} : JSON.parse(rawSession);
     await this.context.secrets.set(
       SECRET_SESSION_KEY,
-      JSON.stringify({ ...retainedSession, profile, expired })
+      JSON.stringify({ ...retainedSession, profile, expired, cacheScope })
     );
     const raw = await this.context.storage.get(STORAGE_STATE_KEY);
     const previous = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
@@ -310,6 +320,7 @@ export class QuarkStore {
     if (!normalized || !normalized.includes("=")) {
       throw new QuarkApiError("Cookie 格式无效，请确认已复制完整的夸克网页端 Cookie。", "auth");
     }
+    const cacheScope = crypto.randomUUID();
     let latestCookie = normalized;
     const profile = await fetchAccountProfile(
       this.context.fetch,
@@ -325,7 +336,7 @@ export class QuarkStore {
       try {
         await this.context.secrets.set(SECRET_COOKIE_KEY, latestCookie);
         assertAttempt();
-        await this.persistState(profile, this.snapshot.prefs, false);
+        await this.persistState(profile, this.snapshot.prefs, false, cacheScope);
         assertAttempt();
       } catch (error) {
         if (!this.context.signal.aborted) {
@@ -347,6 +358,7 @@ export class QuarkStore {
         sessionVersion,
         authStatus: "signed-in",
         cookie: latestCookie,
+        cacheScope,
         profile,
       });
     });
@@ -401,6 +413,7 @@ export class QuarkStore {
       sessionVersion,
       authStatus: "signed-out",
       cookie: "",
+      cacheScope: undefined,
       profile: null,
     });
     await this.enqueueWrite(async () => {

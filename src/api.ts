@@ -511,20 +511,13 @@ export function pickTranscodeCandidate(
   return playable[0];
 }
 
-export async function getVideoTranscodePlayback(
+export async function getVideoTranscodes(
   fetcher: Fetch,
   cookie: string,
   fid: string,
-  quality: QuarkQuality,
   signal?: AbortSignal,
   onCookieUpdate?: CookieUpdateHandler
-): Promise<{
-  kind: "hls" | "stream";
-  url: string;
-  headers: Record<string, string>;
-  mimeType?: string;
-  expiresAt: number;
-} | null> {
+) {
   const res = await quarkRequest<{ video_list?: PlayStreamCandidate[] }>(
     fetcher,
     `${DRIVE_API}/file/v2/play?pr=ucpro&fr=pc&uc_param_str=`,
@@ -540,7 +533,33 @@ export async function getVideoTranscodePlayback(
       onCookieUpdate,
     }
   );
-  const chosen = pickTranscodeCandidate(res.data?.video_list ?? [], quality);
+  return {
+    cookie: res.cookie,
+    list: (res.data?.video_list ?? []).filter(item =>
+      /^https?:\/\//i.test(item.video_info?.url ?? "")
+    ),
+  };
+}
+
+export async function getVideoTranscodePlayback(
+  fetcher: Fetch,
+  cookie: string,
+  fid: string,
+  quality: QuarkQuality,
+  signal?: AbortSignal,
+  onCookieUpdate?: CookieUpdateHandler,
+  resolution?: string
+): Promise<{
+  kind: "hls" | "stream";
+  url: string;
+  headers: Record<string, string>;
+  mimeType?: string;
+  expiresAt: number;
+} | null> {
+  const res = await getVideoTranscodes(fetcher, cookie, fid, signal, onCookieUpdate);
+  const chosen = resolution
+    ? res.list.find(item => item.resolution?.toLowerCase() === resolution)
+    : pickTranscodeCandidate(res.list, quality);
   const url = chosen?.video_info?.url;
   if (!url) return null;
   const isHls =

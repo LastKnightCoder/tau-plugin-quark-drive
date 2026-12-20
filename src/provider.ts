@@ -4,10 +4,16 @@ import type {
   AudioRef,
   VideoInstance,
   VideoPlaybackSource,
+  VideoQuality,
   VideoRef,
 } from "@tau/plugins";
 import { createStreamHeaders } from "./cookie";
-import { getDownloadPlayback, getVideoTranscodePlayback } from "./api";
+import {
+  getDownloadPlayback,
+  getVideoTranscodes,
+  pickTranscodeCandidate,
+  getVideoTranscodePlayback,
+} from "./api";
 import type { QuarkStore } from "./store";
 import { QuarkApiError, type Fetch, type QuarkPlayMode, type QuarkQuality } from "./types";
 
@@ -30,7 +36,7 @@ function readVideoRef(ref: VideoRef) {
     ref.quality === "auto"
       ? ref.quality
       : undefined;
-  return { fid, name, playMode, quality };
+  return { fid, name, playMode, quality, resolution: text(ref.resolution) };
 }
 
 function readAudioRef(ref: AudioRef) {
@@ -40,18 +46,66 @@ function readAudioRef(ref: AudioRef) {
   return { fid, name };
 }
 
-export function createQuarkVideoInstance(store: QuarkStore, fetcher: Fetch): VideoInstance {
+const labels: Record<string, string> = {
+  "4k": "4K",
+  "2k": "2K",
+  super: "1080P",
+  high: "720P",
+  low: "480P",
+  normal: "360P",
+};
+
+export function createQuarkVideoInstance(store: QuarkStore, fetcher: Fetch) {
   return {
     cacheKey(ref) {
-      const { fid, playMode, quality } = readVideoRef(ref);
+      const { fid, playMode, quality, resolution } = readVideoRef(ref);
       const snapshot = store.getSnapshot();
       const mode = playMode ?? snapshot.prefs.playMode;
-      const q = mode === "original" ? "original" : (quality ?? snapshot.prefs.quality);
-      return `quark-${fid}-${mode}-${q}`;
+      const q = mode === "original" ? "original" : resolution || quality || snapshot.prefs.quality;
+      return `quark-${snapshot.cacheScope ?? "signed-out"}-${fid}-${mode}-${q}`;
+    },
+
+    async getQualities(ref, signal) {
+      const { fid, name, playMode, quality, resolution } = readVideoRef(ref);
+      const snapshot = await store.ensureHydrated();
+      if (snapshot.authStatus !== "signed-in") return [];
+      const session = store.createSession(signal, fetcher);
+      const { list } = await getVideoTranscodes(session.fetch, session.cookie, fid, session.signal);
+      session.assertActive();
+      const mode = playMode ?? snapshot.prefs.playMode;
+      const selected =
+        resolution ||
+        pickTranscodeCandidate(list, quality ?? snapshot.prefs.quality)?.resolution?.toLowerCase();
+      const options: VideoQuality[] = [];
+      const original = mode === "original" || !list.length;
+      if (
+        original ||
+        (await getDownloadPlayback(session.fetch, session.cookie, fid, name, session.signal).then(
+          () => true,
+          () => false
+        ))
+      ) {
+        options.push({
+          label: "原画",
+          current: original,
+          ref: { fid, name, playMode: "original" },
+        });
+      }
+      session.assertActive();
+      for (const [id, label] of Object.entries(labels)) {
+        if (list.some(item => item.resolution?.toLowerCase() === id)) {
+          options.push({
+            label,
+            current: !original && selected === id,
+            ref: { fid, name, playMode: "transcode", resolution: id },
+          });
+        }
+      }
+      return options;
     },
 
     async getPlayback(ref, signal): Promise<VideoPlaybackSource> {
-      const { fid, name, playMode, quality } = readVideoRef(ref);
+      const { fid, name, playMode, quality, resolution } = readVideoRef(ref);
       const snapshot = await store.ensureHydrated();
       if (!snapshot.cookie || snapshot.authStatus !== "signed-in") {
         throw new Error("请先在「设置 › 插件 › 夸克网盘」中登录夸克网盘账号");
@@ -67,9 +121,12 @@ export function createQuarkVideoInstance(store: QuarkStore, fetcher: Fetch): Vid
             session.cookie,
             fid,
             targetQuality,
-            session.signal
+            session.signal,
+            undefined,
+            resolution
           );
           session.assertActive();
+          if (!transcoded && resolution) throw new Error("所选画质暂不可用");
           if (transcoded) {
             if (transcoded.kind === "hls") {
               return {
@@ -98,6 +155,7 @@ export function createQuarkVideoInstance(store: QuarkStore, fetcher: Fetch): Vid
         session.assertActive();
         return {
           kind: "stream",
+          canDownload: mode === "original",
           stream: { url: direct.url, headers: createStreamHeaders(session.cookie) },
           ...(direct.mimeType ? { mimeType: direct.mimeType } : {}),
           expiresAt: direct.expiresAt,
@@ -110,7 +168,7 @@ export function createQuarkVideoInstance(store: QuarkStore, fetcher: Fetch): Vid
         throw error;
       }
     },
-  };
+  } satisfies VideoInstance;
 }
 
 export function createQuarkAudioInstance(store: QuarkStore, fetcher: Fetch): AudioInstance {

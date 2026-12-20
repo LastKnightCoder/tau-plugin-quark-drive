@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@tau/plugins':
-        specifier: npm:@xiongtao.xt/tau-plugins@0.78.0
-        version: '@xiongtao.xt/tau-plugins@0.78.0(@aws-sdk/credential-provider-node@3.972.101)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.147.3(slate@0.126.2))(ws@8.23.1)'
+        specifier: npm:@xiongtao.xt/tau-plugins@0.80.0
+        version: '@xiongtao.xt/tau-plugins@0.80.0(@aws-sdk/credential-provider-node@3.972.101)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.147.3(slate@0.126.2))(ws@8.23.1)'
       '@tau/ui':
         specifier: npm:@xiongtao.xt/tau-ui@0.10.0
         version: '@xiongtao.xt/tau-ui@0.10.0(react-dom@19.2.0(react@19.2.0))(react@19.2.0)'
@@ -798,8 +798,8 @@ packages:
   '@vitest/utils@3.2.4':
     resolution: {integrity: sha512-fB2V0JFrQSMsCo9HiSq3Ezpdv4iYaXRG1Sx8edX3MwxfyNn83mKiGzOcH+Fkxt4MHxr3y42fQi1oeAInqgX2QA==}
 
-  '@xiongtao.xt/tau-plugins@0.78.0':
-    resolution: {integrity: sha512-bjY6tHQqEFfm8LaunxXKvPMPoxp2EKgUkHvk106ISlSsFBJQHymWsn7igUYzhIbD0Sk/S5/U0qzQd7ne6eMGRg==}
+  '@xiongtao.xt/tau-plugins@0.80.0':
+    resolution: {integrity: sha512-2R3NXEFmw5eZTjWHx0/WZmp77/wHQj3tw3smWRxfB+t5riTT4krK5WlzkEfW97eFSvNDUP8hzO5kUgxt/1QwRA==}
     peerDependencies:
       react: 19.2.0
       react-dom: 19.2.0
@@ -2364,7 +2364,7 @@ snapshots:
       loupe: 3.2.1
       tinyrainbow: 2.0.0
 
-  '@xiongtao.xt/tau-plugins@0.78.0(@aws-sdk/credential-provider-node@3.972.101)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.147.3(slate@0.126.2))(ws@8.23.1)':
+  '@xiongtao.xt/tau-plugins@0.80.0(@aws-sdk/credential-provider-node@3.972.101)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.147.3(slate@0.126.2))(ws@8.23.1)':
     dependencies:
       '@earendil-works/pi-coding-agent': 1.5.2(@aws-sdk/credential-provider-node@3.972.101)(@smithy/signature-v4@5.7.6)(ws@8.23.1)
       '@types/mdast': 4.0.4
